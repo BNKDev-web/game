@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Two-Player Quiz Game</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f0f0f5;
+    }
+    header {
+      background: #4caf50;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    nav {
+      display: flex;
+      justify-content: center;
+      background: #333;
+    }
+    nav button {
+      background: #333;
+      color: white;
+      border: none;
+      padding: 1rem;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    nav button.active {
+      background: #4caf50;
+    }
+    section {
+      display: none;
+      padding: 2rem;
+    }
+    section.active {
+      display: block;
+    }
+    .question-block {
+      margin-bottom: 1rem;
+    }
+    .answers input {
+      margin-right: 0.5rem;
+    }
+    .question-list {
+      margin-top: 1rem;
+    }
+    .question-list li {
+      margin-bottom: 0.5rem;
+    }
+    .hidden {
+      display: none;
+    }
+    .timer {
+      font-weight: bold;
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Two-Player Quiz Game</h1>
+  </header>
+  <nav>
+    <button id="createTab" class="active">Create</button>
+    <button id="playTab">Play</button>
+  </nav>
+
+  <!-- Create Section -->
+  <section id="createSection" class="active">
+    <h2>Create Questions</h2>
+    <div class="question-block">
+      <label>Question:</label><br />
+      <input type="text" id="questionInput" style="width: 100%;" />
+    </div>
+    <div class="answers">
+      <label>Answers (choose one correct):</label><br />
+      <div><input type="radio" name="correct" value="0" /><input type="text" class="answerInput" placeholder="Answer 1" /></div>
+      <div><input type="radio" name="correct" value="1" /><input type="text" class="answerInput" placeholder="Answer 2" /></div>
+      <div><input type="radio" name="correct" value="2" /><input type="text" class="answerInput" placeholder="Answer 3" /></div>
+      <div><input type="radio" name="correct" value="3" /><input type="text" class="answerInput" placeholder="Answer 4" /></div>
+    </div>
+    <button onclick="addQuestion()">Add Question</button>
+
+    <h3>Question List</h3>
+    <ul id="questionList" class="question-list"></ul>
+
+    <button onclick="saveQuestions()">Save to Browser</button>
+    <button onclick="loadQuestions()">Load Saved</button>
+    <button onclick="exportQuestions()">Export JSON</button>
+    <input type="file" id="importFile" />
+    <button onclick="importQuestions()">Import JSON</button>
+  </section>
+
+  <!-- Play Section -->
+  <section id="playSection">
+    <h2>Play the Game</h2>
+    <label>Player Name:</label>
+    <input type="text" id="playerName" /><br /><br />
+    <label><input type="checkbox" id="useTimer" /> Use 20s Timer</label><br /><br />
+    <button onclick="startGame()">Start</button>
+
+    <div id="gameArea" class="hidden">
+      <p id="timerText" class="timer"></p>
+      <p id="gameQuestion"></p>
+      <div id="gameAnswers"></div>
+      <button id="nextBtn" onclick="nextQuestion()" class="hidden">Next</button>
+    </div>
+
+    <div id="resultArea" class="hidden">
+      <h3>Result</h3>
+      <p id="scoreText"></p>
+    </div>
+  </section>
+
+  <script>
+    let questions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let timer;
+    let timeLeft = 20;
+
+    const createTab = document.getElementById("createTab");
+    const playTab = document.getElementById("playTab");
+    const createSection = document.getElementById("createSection");
+    const playSection = document.getElementById("playSection");
+
+    createTab.onclick = () => {
+      createTab.classList.add("active");
+      playTab.classList.remove("active");
+      createSection.classList.add("active");
+      playSection.classList.remove("active");
+    };
+    playTab.onclick = () => {
+      playTab.classList.add("active");
+      createTab.classList.remove("active");
+      playSection.classList.add("active");
+      createSection.classList.remove("active");
+    };
+
+    function addQuestion() {
+      const qText = document.getElementById("questionInput").value;
+      const answers = document.querySelectorAll(".answerInput");
+      const correct = document.querySelector("input[name='correct']:checked");
+      if (!qText || !correct) {
+        alert("Please enter question and select the correct answer.");
+        return;
+      }
+      let ansArray = [];
+      answers.forEach(a => ansArray.push(a.value));
+      questions.push({ question: qText, answers: ansArray, correct: parseInt(correct.value) });
+      updateQuestionList();
+      document.getElementById("questionInput").value = "";
+      answers.forEach(a => (a.value = ""));
+      correct.checked = false;
+    }
+
+    function updateQuestionList() {
+      const list = document.getElementById("questionList");
+      list.innerHTML = "";
+      questions.forEach((q, i) => {
+        const li = document.createElement("li");
+        li.textContent = (i+1)+". "+q.question;
+        list.appendChild(li);
+      });
+    }
+
+    function saveQuestions() {
+      localStorage.setItem("quizQuestions", JSON.stringify(questions));
+      alert("Questions saved to browser.");
+    }
+
+    function loadQuestions() {
+      const data = localStorage.getItem("quizQuestions");
+      if (data) {
+        questions = JSON.parse(data);
+        updateQuestionList();
+        alert("Questions loaded.");
+      }
+    }
+
+    function exportQuestions() {
+      const data = JSON.stringify(questions);
+      const blob = new Blob([data], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "questions.json";
+      a.click();
+    }
+
+    function importQuestions() {
+      const file = document.getElementById("importFile").files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        questions = JSON.parse(e.target.result);
+        updateQuestionList();
+      };
+      reader.readAsText(file);
+    }
+
+    function startGame() {
+      if (questions.length === 0) {
+        alert("No questions available.");
+        return;
+      }
+      score = 0;
+      currentIndex = 0;
+      document.getElementById("resultArea").classList.add("hidden");
+      document.getElementById("gameArea").classList.remove("hidden");
+      showQuestion();
+    }
+
+    function showQuestion() {
+      clearInterval(timer);
+      const q = questions[currentIndex];
+      document.getElementById("gameQuestion").textContent = q.question;
+      const ansDiv = document.getElementById("gameAnswers");
+      ansDiv.innerHTML = "";
+      q.answers.forEach((a, i) => {
+        const btn = document.createElement("button");
+        btn.textContent = a;
+        btn.onclick = () => checkAnswer(i);
+        ansDiv.appendChild(btn);
+      });
+      if (document.getElementById("useTimer").checked) {
+        timeLeft = 20;
+        document.getElementById("timerText").textContent = "Time: "+timeLeft;
+        timer = setInterval(() => {
+          timeLeft--;
+          document.getElementById("timerText").textContent = "Time: "+timeLeft;
+          if (timeLeft <= 0) {
+            clearInterval(timer);
+            nextQuestion();
+          }
+        }, 1000);
+      } else {
+        document.getElementById("timerText").textContent = "";
+      }
+    }
+
+    function checkAnswer(i) {
+      const q = questions[currentIndex];
+      if (i === q.correct) score++;
+      document.getElementById("nextBtn").classList.remove("hidden");
+    }
+
+    function nextQuestion() {
+      document.getElementById("nextBtn").classList.add("hidden");
+      currentIndex++;
+      if (currentIndex < questions.length) {
+        showQuestion();
+      } else {
+        endGame();
+      }
+    }
+
+    function endGame() {
+      document.getElementById("gameArea").classList.add("hidden");
+      document.getElementById("resultArea").classList.remove("hidden");
+      document.getElementById("scoreText").textContent =
+        document.getElementById("playerName").value+" scored "+score+" out of "+questions.length;
+    }
+  </script>
+</body>
+</html>
